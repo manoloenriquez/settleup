@@ -36,6 +36,8 @@ type Props = {
   paymentProfileText?: string;
   origin: string;
   creditorProfiles?: CreditorPaymentProfile[];
+  /** Group admins can add payment details for members without an account. */
+  canManageMembers?: boolean;
 };
 
 function buildMessage(
@@ -99,6 +101,7 @@ export function BalanceSummary({
   paymentProfileText = "",
   origin,
   creditorProfiles,
+  canManageMembers = false,
 }: Props): React.ReactElement {
   const creditorMemberIds = new Set(creditorProfiles?.map((cp) => cp.member_id) ?? []);
   const [isPending, startTransition] = useTransition();
@@ -338,6 +341,12 @@ export function BalanceSummary({
         const isSettled = balance.net_cents === 0;
         const isOwed = balance.net_cents > 0;
         const owes = balance.net_cents < 0;
+        // People with an account add their own details; an admin adds them for the rest.
+        const paymentDetailsHref = member.user_id
+          ? "/account/payment"
+          : canManageMembers && !member.departed_at
+            ? `/groups/${groupId}/settings#members`
+            : null;
 
         return (
           <div
@@ -366,9 +375,9 @@ export function BalanceSummary({
                   Owed {formatCurrency(balance.net_cents, currency)}
                 </p>
               )}
-              {isOwed && !creditorMemberIds.has(balance.member_id) && (
+              {isOwed && paymentDetailsHref && !creditorMemberIds.has(balance.member_id) && (
                 <Link
-                  href="/account/payment"
+                  href={paymentDetailsHref}
                   className="flex items-center gap-1 text-[10px] text-brand-600 hover:text-brand-700 mt-0.5"
                 >
                   <CreditCard size={10} />

@@ -64,7 +64,7 @@ Class: **Both** = must have on both · **Web+** = recommended for web ·
 | Balances and simplified debts | Complete | Complete | — | — | Shared | — | `get_member_balances_v2` + `simplifyDebts` |
 | Settle up / record / confirm / reject / undo payments | Complete | Complete | — | — | Both | — | `record_payment_v2`; `SettleUpButton.tsx` |
 | Payment details (GCash, bank, QR) | Complete | Complete | — | — | Both | — | `account/payment` on both |
-| Organizer-entered payment details for people not on Talli | Complete | Missing | — | Port (§4 C4) | Web+ | P2 | `member-payment.tsx`; RPC `upsert_member_payment_details` |
+| Organizer-entered payment details for people not on Talli | Complete | **Was Missing → Fixed** (C4) | — | — | Both | — | `member-payment.tsx`; web `MemberPaymentDetails.tsx`; RPC `upsert_member_payment_details` |
 | **Group shared link on/off, new link** | Complete | **Was Missing → Fixed** (web also kept offering a dead link after it was turned off on iPhone) | — | — | Both | — | `SharedLinkSection.tsx` (both apps) |
 | **Hide my payment details in one group** | Complete | **Was Missing → Fixed** | — | — | Both | — | RPC `set_hide_payment_details` |
 | Public pages `/g`, `/p`, `/f` | Creates links (opens web) | Hosts them | — | Keep on web | Web | — | `apps/web/src/app/{g,p,f}` |
@@ -201,10 +201,14 @@ platform after §3.
 - **Acceptance:** invite created on web accepted on iPhone; remove on web
   converts the ledger to a normal group on both.
 
-### C4 · Organizer-entered payment details on web — **P2**
-Members without accounts can have "how to pay them" details on iPhone
-(`upsert_member_payment_details`); web shows none. **Effort:** S. **Risk:** low
-(privacy rules are server-side).
+### C4 · Organizer-entered payment details on web — **done**
+Group Settings → Members → "How to pay them" lets an owner or admin add, view,
+edit and remove details for a member without an account
+(`MemberPaymentDetails.tsx`, `actions/member-payment-details.ts`), with the same
+fields, defaults and server-side rules as iPhone. Web also refuses details that
+would show nothing on a shared page (e.g. a name with no number); iPhone doesn't
+check this yet. Covered by unit and component tests with a mocked database; not
+yet tried against a live one.
 
 ### C5 · Rules-only Talli Assistant on web — **P2**
 Reuse `interpretWithRules`, `resolveCommand`, revalidation and the Confirm
@@ -237,8 +241,8 @@ layout to web.
 1. **Most important tasks on either platform?** Groups: yes on both. Personal
    spending/budget: iPhone only (C1).
 2. **Shared features consistent?** Now yes for groups, friend ledgers, shared
-   links and payment privacy (§3). Friend management and organizer-entered
-   payment details remain iPhone-only (C3, C4).
+   links and payment privacy (§3), and organizer-entered payment details (C4).
+   Friend management remains iPhone-only (C3).
 3. **Calculations consistent?** Yes: balances come from the same RPC and
    `simplifyDebts`; currencies are never summed on either side.
 4. **Terminology:** "Settle up", "Shared link", "Hide my payment details" now
@@ -280,7 +284,7 @@ Do not share UI components between React Native and web.
 | A Rebrand | A1 (**done**) | Customer-facing Talli everywhere; legacy identifiers documented | Brand guard test passes | `brand.test.ts`, browser check | Low | — |
 | | A2 (owner) | `talli://` OAuth callback, auth email templates, store name | Sign-in returns via `talli://`; emails say Talli | Device sign-in | Medium | S |
 | B Parity fixes | B1 (**done**) | §3 | Tests + local verification | as §3 | Low | — |
-| C Web ports | C2 → C3 → C1 → C4 → C5 → C6 | §4 | per item | unit + local journeys | per item | S…L |
+| C Web ports | C2 → C3 → C1 → C4 (**done**) → C5 → C6 | §4 | per item | unit + local journeys | per item | S…L |
 | D UX consistency | D1 | Terminology pass after C1/C3, skip link, `global-error.tsx`, web onboarding (main currency) | Same labels for same actions | review + a11y check | Low | S |
 | E Architecture | E1–E4 | §6 | One executor; shared fetchers; capability function; parity fixture | existing suites | Low–medium | M |
 

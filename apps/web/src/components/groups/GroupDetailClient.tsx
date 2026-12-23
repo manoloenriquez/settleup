@@ -476,6 +476,7 @@ export function GroupDetailClient({ groupId, isDev }: Props): React.ReactElement
               paymentProfileText={paymentProfileText}
               origin={origin}
               creditorProfiles={creditorProfiles}
+              canManageMembers={isAdminOrOwner}
             />
             <div className="border-t border-slate-100 pt-4">
               {!readOnly && !friendLedger && <AddMemberForm groupId={groupId} />}

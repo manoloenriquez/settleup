@@ -15,6 +15,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { MemberInvitationControls } from "./MemberInvitationControls";
+import { MemberPaymentDetails } from "./MemberPaymentDetails";
 import { SharedLinkSection } from "./SharedLinkSection";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
@@ -652,6 +653,18 @@ export function GroupSettingsClient({
                           !member.user_id &&
                           !member.departed_at &&
                           !friendLedger && <MemberInvitationControls memberId={member.id} />}
+                        {isAdminOrOwner &&
+                          !member.user_id &&
+                          !member.departed_at &&
+                          group.owner_user_id !== null && (
+                            <div className="mt-2">
+                              <MemberPaymentDetails
+                                groupId={group.id}
+                                memberId={member.id}
+                                memberName={member.display_name}
+                              />
+                            </div>
+                          )}
                       </>
                     )}
                   </div>
