@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { AppButton, AppTextInput, Card, ErrorBanner, SectionHeader, useToast } from "@/components/ui";
+import { AppButton, AppTextInput, Card, ErrorBanner, SectionHeader, SkeletonCard, useToast } from "@/components/ui";
 import { useMembers } from "@/hooks/useMembers";
 import {
   deleteMemberPaymentDetails,
@@ -105,13 +105,17 @@ export default function MemberPaymentScreen() {
   }
 
   const name = member?.display_name ?? "this person";
-  // No form after a failed load: saving it would erase what's already there.
-  if (loadError) {
+  // No form until the load succeeds: saving would erase what's already there.
+  if (loading || loadError) {
     return (
       <>
         <Stack.Screen options={{ title: `How to Pay ${name}` }} />
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-          <ErrorBanner message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
+          {loadError ? (
+            <ErrorBanner message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
+          ) : (
+            <SkeletonCard />
+          )}
         </ScrollView>
       </>
     );
@@ -128,17 +132,17 @@ export default function MemberPaymentScreen() {
           <SectionHeader title="GCash" />
           <Card>
             <View style={styles.fields}>
-              <AppTextInput label="Name on GCash" value={gcashName} onChangeText={setGcashName} editable={!loading} />
-              <AppTextInput label="GCash number" value={gcashNumber} onChangeText={setGcashNumber} keyboardType="phone-pad" editable={!loading} />
+              <AppTextInput label="Name on GCash" value={gcashName} onChangeText={setGcashName} />
+              <AppTextInput label="GCash number" value={gcashNumber} onChangeText={setGcashNumber} keyboardType="phone-pad" />
             </View>
           </Card>
           <SectionHeader title="Bank" style={{ marginTop: spacing.base }} />
           <Card>
             <View style={styles.fields}>
-              <AppTextInput label="Bank" value={bankName} onChangeText={setBankName} placeholder="e.g. BDO, BPI" editable={!loading} />
-              <AppTextInput label="Account name" value={bankAccountName} onChangeText={setBankAccountName} editable={!loading} />
-              <AppTextInput label="Account number" value={bankAccountNumber} onChangeText={setBankAccountNumber} keyboardType="number-pad" editable={!loading} />
-              <AppTextInput label="Notes (optional)" value={notes} onChangeText={setNotes} multiline editable={!loading} />
+              <AppTextInput label="Bank" value={bankName} onChangeText={setBankName} placeholder="e.g. BDO, BPI" />
+              <AppTextInput label="Account name" value={bankAccountName} onChangeText={setBankAccountName} />
+              <AppTextInput label="Account number" value={bankAccountNumber} onChangeText={setBankAccountNumber} keyboardType="number-pad" />
+              <AppTextInput label="Notes (optional)" value={notes} onChangeText={setNotes} multiline />
             </View>
           </Card>
           <SectionHeader title="Shared links" style={{ marginTop: spacing.base }} />
@@ -154,7 +158,7 @@ export default function MemberPaymentScreen() {
               </View>
             )}
           </Card>
-          <AppButton title="Save Payment Details" onPress={() => void save()} isLoading={saving} disabled={loading} style={{ marginTop: spacing.xl }} />
+          <AppButton title="Save Payment Details" onPress={() => void save()} isLoading={saving} style={{ marginTop: spacing.xl }} />
           {exists && <AppButton title="Remove Payment Details" variant="destructive" onPress={remove} />}
         </ScrollView>
       </KeyboardAvoidingView>
