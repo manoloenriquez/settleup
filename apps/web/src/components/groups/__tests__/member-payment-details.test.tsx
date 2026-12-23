@@ -149,11 +149,14 @@ describe("how to pay a member without an account", () => {
 
   it("shows the server's refusal and keeps what was typed", async () => {
     get.mockResolvedValue(ok);
-    save.mockResolvedValue({ data: null, error: "This person manages their own payment details." });
+    save.mockResolvedValue({
+      data: null,
+      error: "This person has their own Talli account or has left the group, so you can't change their payment details.",
+    });
     open();
     fireEvent.change(await screen.findByLabelText("GCash number"), { target: { value: "0917" } });
     fireEvent.click(button("Save payment details"));
-    expect((await screen.findByRole("alert")).textContent).toContain("manages their own");
+    expect((await screen.findByRole("alert")).textContent).toContain("has left the group");
     expect(field("GCash number").value).toBe("0917");
     expect(toast.success).not.toHaveBeenCalled();
   });

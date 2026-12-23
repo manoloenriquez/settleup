@@ -102,7 +102,11 @@ describe("saveMemberPaymentDetails", () => {
   it.each([
     ["42501", "Only group admins can add payment details for others.", "Only group admins can change payment details for others."],
     ["42501", "This group is read-only.", "This group is read-only."],
-    ["22023", "This person manages their own payment details.", "This person manages their own payment details."],
+    [
+      "22023",
+      "This person manages their own payment details.",
+      "This person has their own Talli account or has left the group, so you can't change their payment details.",
+    ],
     ["XX000", "relation settleup.secret broke", "Couldn't save the payment details. Try again."],
   ])("explains a %s refusal (%s)", async (code, message, shown) => {
     rpc.mockResolvedValue({ data: null, error: { code, message } });

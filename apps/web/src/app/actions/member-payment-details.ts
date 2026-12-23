@@ -67,7 +67,10 @@ function refusal(error: { code?: string; message: string }, verb: "change" | "re
       ? READ_ONLY
       : `Only group admins can ${verb} payment details for others.`;
   }
-  if (error.code === "22023") return "This person manages their own payment details.";
+  // Raised both when the member has an account now and when they have left the group.
+  if (error.code === "22023") {
+    return "This person has their own Talli account or has left the group, so you can't change their payment details.";
+  }
   return `Couldn't ${verb === "change" ? "save" : "remove"} the payment details. Try again.`;
 }
 
