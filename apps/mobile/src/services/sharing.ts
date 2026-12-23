@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ApiResponse } from "@template/shared";
+import { memberPaymentInputSchema, memberPaymentRefusal, type MemberPaymentInput } from "@/lib/member-payment";
 import { supabase } from "@/lib/supabase";
 
 const linkSchema = z.object({ share_enabled: z.boolean(), share_token: z.string().nullable().optional() });
@@ -58,18 +59,20 @@ export async function getMemberPaymentDetails(memberId: string): Promise<ApiResp
     )
     .eq("member_id", memberId)
     .maybeSingle();
-  if (error) return { data: null, error: error.message };
+  if (error) return { data: null, error: "Couldn't load the payment details." };
   return { data: data as MemberPaymentDetails | null, error: null };
 }
 
 export async function saveMemberPaymentDetails(
   memberId: string,
-  details: Omit<MemberPaymentDetails, "member_id">,
+  input: MemberPaymentInput,
 ): Promise<ApiResponse<null>> {
+  const parsed = memberPaymentInputSchema.safeParse(input);
+  if (!parsed.success) return { data: null, error: parsed.error.issues[0]?.message ?? "Check the payment details." };
   const { error } = await supabase
     .schema("settleup")
-    .rpc("upsert_member_payment_details", { p_member_id: memberId, p_details: details });
-  if (error) return { data: null, error: error.message };
+    .rpc("upsert_member_payment_details", { p_member_id: memberId, p_details: parsed.data });
+  if (error) return { data: null, error: memberPaymentRefusal(error, "change") };
   return { data: null, error: null };
 }
 
@@ -77,6 +80,6 @@ export async function deleteMemberPaymentDetails(memberId: string): Promise<ApiR
   const { error } = await supabase
     .schema("settleup")
     .rpc("delete_member_payment_details", { p_member_id: memberId });
-  if (error) return { data: null, error: error.message };
+  if (error) return { data: null, error: memberPaymentRefusal(error, "remove") };
   return { data: null, error: null };
 }

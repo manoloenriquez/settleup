@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { AppButton, AppTextInput, Card, SectionHeader, useToast } from "@/components/ui";
+import { AppButton, AppTextInput, Card, ErrorBanner, SectionHeader, useToast } from "@/components/ui";
 import { useMembers } from "@/hooks/useMembers";
 import {
   deleteMemberPaymentDetails,
@@ -24,6 +24,8 @@ export default function MemberPaymentScreen() {
   const membersQ = useMembers(groupId);
   const member = (membersQ.data ?? []).find((m) => m.id === memberId);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [exists, setExists] = useState(false);
   const [gcashName, setGcashName] = useState("");
@@ -37,6 +39,8 @@ export default function MemberPaymentScreen() {
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setLoadError(null);
     void getMemberPaymentDetails(memberId).then((res) => {
       if (!active) return;
       if (res.data) {
@@ -50,14 +54,14 @@ export default function MemberPaymentScreen() {
         setShowOnLinks(res.data.show_on_shared_links);
         setFullNumbers(res.data.share_full_numbers);
       } else if (res.error) {
-        toast.error(res.error);
+        setLoadError(res.error);
       }
       setLoading(false);
     });
     return () => {
       active = false;
     };
-  }, [memberId, toast]);
+  }, [memberId, attempt]);
 
   function invalidate() {
     void qc.invalidateQueries({ queryKey: ["creditor-profiles", groupId] });
@@ -68,14 +72,14 @@ export default function MemberPaymentScreen() {
     setSaving(true);
     const res = await saveMemberPaymentDetails(memberId, {
       payer_display_name: member?.display_name ?? null,
-      gcash_name: gcashName.trim() || null,
-      gcash_number: gcashNumber.trim() || null,
-      bank_name: bankName.trim() || null,
-      bank_account_name: bankAccountName.trim() || null,
-      bank_account_number: bankAccountNumber.trim() || null,
-      notes: notes.trim() || null,
+      gcash_name: gcashName,
+      gcash_number: gcashNumber,
+      bank_name: bankName,
+      bank_account_name: bankAccountName,
+      bank_account_number: bankAccountNumber,
+      notes: notes,
       show_on_shared_links: showOnLinks,
-      share_full_numbers: showOnLinks && fullNumbers,
+      share_full_numbers: fullNumbers,
     });
     setSaving(false);
     if (res.error) return toast.error(res.error);
@@ -101,6 +105,17 @@ export default function MemberPaymentScreen() {
   }
 
   const name = member?.display_name ?? "this person";
+  // No form after a failed load: saving it would erase what's already there.
+  if (loadError) {
+    return (
+      <>
+        <Stack.Screen options={{ title: `How to Pay ${name}` }} />
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+          <ErrorBanner message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
+        </ScrollView>
+      </>
+    );
+  }
   return (
     <>
       <Stack.Screen options={{ title: `How to Pay ${name}` }} />

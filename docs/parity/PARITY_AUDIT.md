@@ -205,11 +205,12 @@ platform after §3.
 Group Settings → Members → "How to pay them" lets an owner or admin add, view,
 edit and remove details for a member without an account
 (`MemberPaymentDetails.tsx`, `actions/member-payment-details.ts`), with the same
-fields, defaults and server-side rules as iPhone. Web also refuses details that
-would show nothing on a shared page (e.g. a name with no number); iPhone doesn't
-check this yet. Covered by unit and component tests, and walked through in a
-browser against a local Supabase stack (add, edit, remove, masking, refusals,
-claim while the dialog is open).
+fields, defaults and server-side rules as iPhone. Both apps refuse details that
+would show nothing on a shared page (e.g. a name with no number) and show no form
+after a failed load, so a save can't erase stored details. Covered by unit tests
+(plus component tests on web), and walked through on web in a browser against a
+local Supabase stack (add, edit, remove, masking, refusals, claim while the
+dialog is open).
 
 ### C5 · Rules-only Talli Assistant on web — **P2**
 Reuse `interpretWithRules`, `resolveCommand`, revalidation and the Confirm
