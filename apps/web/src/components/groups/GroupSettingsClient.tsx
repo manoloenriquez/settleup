@@ -15,6 +15,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { MemberInvitationControls } from "./MemberInvitationControls";
+import { MemberPaymentDetails } from "./MemberPaymentDetails";
 import { SharedLinkSection } from "./SharedLinkSection";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
@@ -531,7 +532,7 @@ export function GroupSettingsClient({
           <div className="flex flex-col gap-3">
             <div>
               <p className="text-xs text-slate-500 mb-1">Invite Code</p>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <code className="flex-1 rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm font-mono text-slate-800">
                   {inviteCode}
                 </code>
@@ -592,6 +593,10 @@ export function GroupSettingsClient({
             const isOwnerMember = member.role === "owner";
             const isAdminMember = member.role === "admin";
             const canManageMember = isAdminOrOwner && !isOwnerMember && !isCurrentUser;
+            // memberList keeps local edits; the props say whether someone has since claimed this entry.
+            const latest = members.find((m) => m.id === member.id) ?? member;
+            const canAddPaymentDetails =
+              isAdminOrOwner && !latest.user_id && !latest.departed_at && group.owner_user_id !== null;
             const roleLabel = isOwnerMember
               ? "Owner"
               : isAdminMember
@@ -599,12 +604,13 @@ export function GroupSettingsClient({
               : member.user_id
               ? "Member"
               : "Not on Talli yet";
+            // Below lg the actions go under the name: an owner sees up to five, about 500px in one line.
             return (
               <li
                 key={member.id}
-                className="flex items-center justify-between py-3 gap-4 rounded-xl px-2 -mx-2 hover:bg-slate-50 transition-colors"
+                className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between lg:gap-4 py-3 rounded-xl px-2 -mx-2 hover:bg-slate-50 transition-colors"
               >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="flex items-start lg:items-center gap-3 min-w-0 lg:flex-1">
                   <div className="w-8 h-8 rounded-full bg-brand-100 text-brand-600 font-semibold text-sm flex items-center justify-center shrink-0">
                     {member.display_name.charAt(0).toUpperCase()}
                   </div>
@@ -622,7 +628,7 @@ export function GroupSettingsClient({
                           type="text"
                           value={editingMemberName}
                           onChange={(e) => setEditingMemberName(e.target.value)}
-                          className="flex-1 rounded-md border border-brand-300 px-2 py-1 text-sm
+                          className="min-w-0 flex-1 rounded-md border border-brand-300 px-2 py-1 text-sm
                                      focus:outline-none focus:ring-2 focus:ring-brand-500"
                         />
                         <Button type="submit" size="sm" isLoading={isPending}>
@@ -639,7 +645,10 @@ export function GroupSettingsClient({
                       </form>
                     ) : (
                       <>
-                        <p className="text-sm font-medium text-slate-800 truncate">
+                        <p
+                          className="text-sm font-medium text-slate-800 break-words lg:truncate"
+                          title={member.display_name}
+                        >
                           {member.display_name}
                           {isCurrentUser && (
                             <span className="ml-1.5 text-xs text-slate-400">(you)</span>
@@ -652,13 +661,22 @@ export function GroupSettingsClient({
                           !member.user_id &&
                           !member.departed_at &&
                           !friendLedger && <MemberInvitationControls memberId={member.id} />}
+                        {canAddPaymentDetails && (
+                          <div className="mt-2">
+                            <MemberPaymentDetails
+                              groupId={group.id}
+                              memberId={member.id}
+                              memberName={member.display_name}
+                            />
+                          </div>
+                        )}
                       </>
                     )}
                   </div>
                 </div>
 
                 {(isAdminOrOwner || isCurrentUser) && editingMemberId !== member.id && (
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1 pl-8 lg:flex-nowrap lg:gap-2 lg:pl-0 lg:shrink-0">
                     <Button
                       variant="ghost"
                       size="sm"
