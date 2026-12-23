@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { CreditCard } from "lucide-react";
@@ -54,6 +54,7 @@ export function MemberPaymentDetails({ groupId, memberId, memberName }: Props): 
   const [open, setOpen] = useState(false);
   const [load, setLoad] = useState<LoadState>({ status: "loading" });
   const [busy, setBusy] = useState<Busy>(null);
+  const [, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   // Bumped on every open, retry and close, so a late answer can't touch a newer dialog.
   const session = useRef(0);
@@ -81,11 +82,11 @@ export function MemberPaymentDetails({ groupId, memberId, memberName }: Props): 
     setOpen(false);
   }
 
-  async function run(
+  function run(
     kind: Exclude<Busy, null>,
     call: () => Promise<ApiResponse<null>>,
     done: string,
-  ): Promise<void> {
+  ): void {
     if (busy) return;
     if (!online) {
       setError(OFFLINE); // in the dialog: a toast would sit behind it
@@ -93,19 +94,21 @@ export function MemberPaymentDetails({ groupId, memberId, memberName }: Props): 
     }
     const current = session.current;
     setError(null);
-    setBusy(kind);
-    const result = await settle(call());
-    setBusy(null);
-    const stillOpen = current === session.current;
-    if (result.error !== null) {
-      if (stillOpen) setError(result.error);
-      else toast.error(`${memberName}: ${result.error}`);
-      return;
-    }
-    toast.success(done);
-    if (stillOpen) close();
-    invalidateGroupData(queryClient, groupId);
-    router.refresh();
+    setBusy(kind); // outside the transition, so the button shows it at once
+    startTransition(async () => {
+      const result = await settle(call());
+      setBusy(null);
+      const stillOpen = current === session.current;
+      if (result.error !== null) {
+        if (stillOpen) setError(result.error);
+        else toast.error(`${memberName}: ${result.error}`);
+        return;
+      }
+      toast.success(done);
+      if (stillOpen) close();
+      invalidateGroupData(queryClient, groupId);
+      router.refresh();
+    });
   }
 
   return (
@@ -142,14 +145,14 @@ export function MemberPaymentDetails({ groupId, memberId, memberName }: Props): 
             busy={busy}
             error={error}
             onSave={(details) =>
-              void run(
+              run(
                 "save",
                 () => saveMemberPaymentDetails(memberId, { ...details, payer_display_name: memberName }),
                 "Payment details saved",
               )
             }
             onRemove={() =>
-              void run("remove", () => deleteMemberPaymentDetails(memberId), "Payment details removed")
+              run("remove", () => deleteMemberPaymentDetails(memberId), "Payment details removed")
             }
           />
         )}
