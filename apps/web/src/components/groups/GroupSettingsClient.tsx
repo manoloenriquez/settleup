@@ -593,6 +593,10 @@ export function GroupSettingsClient({
             const isOwnerMember = member.role === "owner";
             const isAdminMember = member.role === "admin";
             const canManageMember = isAdminOrOwner && !isOwnerMember && !isCurrentUser;
+            // memberList keeps local edits; the props say whether someone has since claimed this entry.
+            const latest = members.find((m) => m.id === member.id) ?? member;
+            const canAddPaymentDetails =
+              isAdminOrOwner && !latest.user_id && !latest.departed_at && group.owner_user_id !== null;
             const roleLabel = isOwnerMember
               ? "Owner"
               : isAdminMember
@@ -653,18 +657,15 @@ export function GroupSettingsClient({
                           !member.user_id &&
                           !member.departed_at &&
                           !friendLedger && <MemberInvitationControls memberId={member.id} />}
-                        {isAdminOrOwner &&
-                          !member.user_id &&
-                          !member.departed_at &&
-                          group.owner_user_id !== null && (
-                            <div className="mt-2">
-                              <MemberPaymentDetails
-                                groupId={group.id}
-                                memberId={member.id}
-                                memberName={member.display_name}
-                              />
-                            </div>
-                          )}
+                        {canAddPaymentDetails && (
+                          <div className="mt-2">
+                            <MemberPaymentDetails
+                              groupId={group.id}
+                              memberId={member.id}
+                              memberName={member.display_name}
+                            />
+                          </div>
+                        )}
                       </>
                     )}
                   </div>

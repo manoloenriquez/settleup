@@ -14,7 +14,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { ContentDialog } from "@/components/ui/ContentDialog";
 import { Input } from "@/components/ui/Input";
-import { useOfflineGuard } from "@/hooks/useOfflineGuard";
+import { useOnline } from "@/hooks/useOnline";
 import { invalidateGroupData } from "@/lib/query-keys";
 import type { ApiResponse } from "@template/shared";
 
@@ -28,6 +28,8 @@ type LoadState =
   | { status: "loading" }
   | { status: "error"; message: string }
   | { status: "ready"; details: Details | null };
+
+const OFFLINE = "You're offline. Connect to the internet and try again.";
 
 type Busy = "save" | "remove" | null;
 
@@ -48,7 +50,7 @@ async function settle<T>(call: Promise<ApiResponse<T>>): Promise<ApiResponse<T>>
 export function MemberPaymentDetails({ groupId, memberId, memberName }: Props): React.ReactElement {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const guardOnline = useOfflineGuard();
+  const online = useOnline();
   const [open, setOpen] = useState(false);
   const [load, setLoad] = useState<LoadState>({ status: "loading" });
   const [busy, setBusy] = useState<Busy>(null);
@@ -57,11 +59,14 @@ export function MemberPaymentDetails({ groupId, memberId, memberName }: Props): 
   const session = useRef(0);
 
   async function loadDetails(): Promise<void> {
-    if (!guardOnline()) return;
     const current = ++session.current;
     setError(null);
-    setLoad({ status: "loading" });
     setOpen(true);
+    if (!online) {
+      setLoad({ status: "error", message: OFFLINE });
+      return;
+    }
+    setLoad({ status: "loading" });
     const result = await settle(getMemberPaymentDetails(memberId));
     if (current !== session.current) return;
     setLoad(
@@ -81,7 +86,11 @@ export function MemberPaymentDetails({ groupId, memberId, memberName }: Props): 
     call: () => Promise<ApiResponse<null>>,
     done: string,
   ): Promise<void> {
-    if (busy || !guardOnline()) return;
+    if (busy) return;
+    if (!online) {
+      setError(OFFLINE); // in the dialog: a toast would sit behind it
+      return;
+    }
     const current = session.current;
     setError(null);
     setBusy(kind);
@@ -177,7 +186,8 @@ function DetailsForm({
   });
   const [showOnLinks, setShowOnLinks] = useState(initial?.show_on_shared_links ?? true);
   const [fullNumbers, setFullNumbers] = useState(initial?.share_full_numbers ?? false);
-  const [confirmRemove, setConfirmRemove] = useState(false);
+  // "kept" returns focus to the Remove button that the confirmation replaced.
+  const [removal, setRemoval] = useState<"idle" | "confirming" | "kept">("idle");
 
   function field(name: keyof typeof form, maxLength: number) {
     return {
@@ -273,9 +283,9 @@ function DetailsForm({
         </p>
       )}
 
-      {confirmRemove ? (
+      {removal === "confirming" ? (
         <div className="flex flex-col gap-3 rounded-lg border border-red-200 bg-red-50 p-3">
-          <p className="text-sm text-red-800">
+          <p id={`${id}-remove`} className="text-sm text-red-800">
             Remove these payment details? People who owe {memberName} will no longer see how to pay.
           </p>
           <div className="flex justify-end gap-2">
@@ -283,12 +293,21 @@ function DetailsForm({
               type="button"
               variant="secondary"
               size="sm"
-              onClick={() => setConfirmRemove(false)}
+              onClick={() => setRemoval("kept")}
               disabled={busy !== null}
+              autoFocus
+              aria-describedby={`${id}-remove`}
             >
               Keep
             </Button>
-            <Button type="button" variant="danger" size="sm" onClick={onRemove} isLoading={busy === "remove"}>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              onClick={onRemove}
+              isLoading={busy === "remove"}
+              aria-describedby={`${id}-remove`}
+            >
               Remove
             </Button>
           </div>
@@ -301,8 +320,9 @@ function DetailsForm({
               variant="ghost"
               size="sm"
               className="text-red-600 hover:bg-red-50 hover:text-red-700"
-              onClick={() => setConfirmRemove(true)}
+              onClick={() => setRemoval("confirming")}
               disabled={busy !== null}
+              autoFocus={removal === "kept"}
             >
               Remove payment details
             </Button>

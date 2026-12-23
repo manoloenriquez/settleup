@@ -62,12 +62,22 @@ const saved = {
 };
 const ok = { data: null, error: null };
 
-function mount(ui: React.ReactElement): void {
-  render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
+/** Returns a rerender that keeps the providers. */
+function mount(ui: React.ReactElement): (next: React.ReactElement) => void {
+  const client = new QueryClient();
+  const wrap = (node: React.ReactElement): React.ReactElement => (
+    <QueryClientProvider client={client}>{node}</QueryClientProvider>
+  );
+  const { rerender } = render(wrap(ui));
+  return (next) => rerender(wrap(next));
 }
-function open(): void {
-  mount(<MemberPaymentDetails groupId={GROUP} memberId={CARLA} memberName="Carla" />);
+const details = (): React.ReactElement => (
+  <MemberPaymentDetails groupId={GROUP} memberId={CARLA} memberName="Carla" />
+);
+function open(): (next: React.ReactElement) => void {
+  const rerender = mount(details());
   fireEvent.click(screen.getByRole("button", { name: "How to pay Carla" }));
+  return rerender;
 }
 const field = (label: string): HTMLInputElement => screen.getByLabelText(label) as HTMLInputElement;
 const button = (name: string): HTMLElement => screen.getByRole("button", { name });
@@ -166,17 +176,38 @@ describe("how to pay a member without an account", () => {
     open();
     fireEvent.click(await screen.findByRole("button", { name: "Remove payment details" }));
     expect(remove).not.toHaveBeenCalled();
+    // Focus follows the confirmation in, and back out when it's cancelled.
+    expect(document.activeElement).toBe(button("Keep"));
+    fireEvent.click(button("Keep"));
+    expect(document.activeElement).toBe(button("Remove payment details"));
+    fireEvent.click(button("Remove payment details"));
     fireEvent.click(button("Remove"));
     await waitFor(() => expect(remove).toHaveBeenCalledWith(CARLA));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Payment details removed"));
   });
 
-  it("doesn't open offline", () => {
+  it("says so when opened offline, and loads once back online", async () => {
+    get.mockResolvedValue({ data: saved, error: null });
     net.online = false;
-    open();
-    expect(toast.error).toHaveBeenCalled();
+    const rerender = open();
+    expect(screen.getByRole("alert").textContent).toContain("You're offline");
     expect(get).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog")).toBeNull();
+    net.online = true;
+    rerender(details());
+    fireEvent.click(button("Try again"));
+    expect(((await screen.findByLabelText("GCash number")) as HTMLInputElement).value).toBe("09170001111");
+  });
+
+  it("says so inside the dialog when the connection drops before saving", async () => {
+    get.mockResolvedValue({ data: saved, error: null });
+    const rerender = open();
+    fireEvent.change(await screen.findByLabelText("GCash number"), { target: { value: "0999" } });
+    net.online = false;
+    rerender(details());
+    fireEvent.click(button("Save payment details"));
+    expect(within(screen.getByRole("dialog")).getByRole("alert").textContent).toContain("You're offline");
+    expect(save).not.toHaveBeenCalled();
+    expect(field("GCash number").value).toBe("0999");
   });
 });
 
@@ -205,19 +236,29 @@ const dan = member({
 });
 
 describe("who gets the control in group settings", () => {
-  function settings(isAdminOrOwner: boolean, ownerId: string | null = "me", kind = "shared"): string[] {
-    mount(
+  const controls = (): string[] =>
+    screen.queryAllByRole("button", { name: /^How to pay/ }).map((b) => b.getAttribute("aria-label") ?? "");
+  function page(
+    isAdminOrOwner: boolean,
+    ownerId: string | null = "me",
+    kind = "shared",
+    members = [ana, ben, carla, dan],
+  ): React.ReactElement {
+    return (
       <GroupSettingsClient
         group={{ id: GROUP, name: "Trip", owner_user_id: ownerId, invite_code: "abc", share_token: "t", kind }}
-        members={[ana, ben, carla, dan]}
+        members={members}
         categories={[]}
         isOwner={false}
         isAdmin={isAdminOrOwner}
         isAdminOrOwner={isAdminOrOwner}
         currentUserId="me"
-      />,
+      />
     );
-    return screen.queryAllByRole("button", { name: /^How to pay/ }).map((b) => b.getAttribute("aria-label") ?? "");
+  }
+  function settings(...args: Parameters<typeof page>): string[] {
+    mount(page(...args));
+    return controls();
   }
 
   it("admins get it only for current members without an account", () => {
@@ -228,6 +269,12 @@ describe("who gets the control in group settings", () => {
   });
   it("other members don't get it", () => {
     expect(settings(false)).toEqual([]);
+  });
+  it("goes away once a refresh shows the member has an account", () => {
+    const rerender = mount(page(true));
+    expect(controls()).toEqual(["How to pay Carla"]);
+    rerender(page(true, "me", "shared", [ana, ben, { ...carla, user_id: "carla" }, dan]));
+    expect(controls()).toEqual([]);
   });
   it("nobody gets it in a read-only group", () => {
     expect(settings(true, null)).toEqual([]);
@@ -255,6 +302,7 @@ describe("'Add payment details' beside someone who is owed money", () => {
         groupId={GROUP}
         groupName="Trip"
         origin=""
+        currentUserId="me"
         canManageMembers={canManageMembers}
       />,
     );
@@ -270,7 +318,9 @@ describe("'Add payment details' beside someone who is owed money", () => {
     cleanup();
     expect(hrefFor(dan, true)).toBeNull();
   });
-  it("still goes to account settings for people with an account", () => {
+  it("goes to my account settings beside me, and is hidden beside others with an account", () => {
     expect(hrefFor(ana, false)).toBe("/account/payment");
+    cleanup();
+    expect(hrefFor(ben, true)).toBeNull();
   });
 });
