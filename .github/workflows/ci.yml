@@ -57,13 +57,14 @@ jobs:
       - name: Setup Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Pinned: a newer CLI can reject supabase/config.toml and break this job.
+          version: 3.8.0
 
       # Starts a local Postgres with every migration in supabase/migrations
       # applied (including ones not yet applied to the shared remote project).
       # Heavy services are excluded; the SQL tests only need the database.
       - name: Start local database
-        run: supabase start -x studio,imgproxy,inbucket,edge-runtime,logflare,vector,realtime,storage-api,supavisor
+        run: supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,realtime,storage-api,supavisor
 
       # Each test wraps its fixtures in BEGIN ... ROLLBACK and fails on any
       # ASSERT or RAISE EXCEPTION. ON_ERROR_STOP turns that into a non-zero exit.
